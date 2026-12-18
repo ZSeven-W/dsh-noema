@@ -76,13 +76,31 @@ function isLoopbackRequest(req: IncomingMessage): boolean {
   return authority !== undefined && isLoopbackHostname(authority.hostname)
 }
 
-/** Apply Fetch-Metadata/Origin checks; mutations require an Origin. */
-function isTrustedBrowserRequest(req: IncomingMessage, requireOrigin: boolean): boolean {
+/** Host-owned authentication for Desktop requests whose proxy omits Origin. */
+export type NoemaRequestAuthentication = (req: IncomingMessage) => boolean
+
+/** Apply Fetch-Metadata/Origin checks; mutations require an Origin or authenticated Desktop request. */
+function isTrustedBrowserRequest(
+  req: IncomingMessage,
+  requireOrigin: boolean,
+  authenticate?: NoemaRequestAuthentication,
+): boolean {
   if (req.headers['sec-fetch-site'] === 'cross-site') return false
   const origin = req.headers.origin
-  if (origin === undefined) return !requireOrigin
-  if (typeof origin !== 'string') return false
   const authority = requestAuthority(req)
+  if (origin === undefined) {
+    if (!requireOrigin) return true
+    const site = req.headers['sec-fetch-site']
+    if (site !== undefined && site !== 'same-origin' && site !== 'none') return false
+    if (authority === undefined || !isLoopbackHostname(authority.hostname)) return false
+    if (req.socket?.localPort !== undefined && Number(authority.port || 80) !== req.socket.localPort) return false
+    try {
+      return authenticate !== undefined && authenticate(req) === true
+    } catch {
+      return false
+    }
+  }
+  if (typeof origin !== 'string') return false
   if (authority === undefined) return false
   try {
     const parsed = new URL(origin)
@@ -143,6 +161,7 @@ export function registerNoemaStatusRoute(
   resolveConfig: () => NoemaMemorySettings,
   resolveConfigWriter: () => ((patch: Partial<NoemaMemorySettings>) => Promise<void>) | undefined = () => undefined,
   importService?: MemoryImportService,
+  resolveAuthenticate: () => NoemaRequestAuthentication | undefined = () => undefined,
 ): () => void {
   const snapshot = async (): Promise<Record<string, unknown>> => {
     const { ok: _ok, ...status } = await manager.status()
@@ -157,12 +176,15 @@ export function registerNoemaStatusRoute(
   return webServer.register({
     kind: 'exact',
     path: NOEMA_STATUS_ROUTE,
-    handler: async (req, res) => {
+    handler: async (req, res, peer?: unknown) => {
       if (!isLoopbackRequest(req)) {
         sendJson(res, 403, { ok: false, error: 'the Noema status route is loopback-only' })
         return
       }
-      if (!isTrustedBrowserRequest(req, req.method === 'POST')) {
+      const authenticate: NoemaRequestAuthentication = candidate => (
+        peer !== undefined || resolveAuthenticate()?.(candidate) === true
+      )
+      if (!isTrustedBrowserRequest(req, req.method === 'POST', authenticate)) {
         sendJson(res, 403, { ok: false, error: 'the Noema status route requires a same-origin DSH browser context' })
         return
       }

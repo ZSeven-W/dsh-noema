@@ -9,14 +9,19 @@ async function callRoute(route, method, body, options = {}) {
   req.headers = {
     host,
     ...(method === 'POST' ? { 'content-type': options.contentType ?? 'application/json' } : {}),
-    ...(options.origin !== undefined
-      ? { origin: options.origin }
-      : method === 'POST' ? { origin: `http://${host}` } : {}),
+    ...(options.origin === null
+      ? {}
+      : options.origin !== undefined
+        ? { origin: options.origin }
+        : method === 'POST' ? { origin: `http://${host}` } : {}),
     ...(options.secFetchSite === undefined ? {} : { 'sec-fetch-site': options.secFetchSite }),
   }
   Object.defineProperty(req, 'socket', {
     configurable: true,
-    value: { remoteAddress: options.remoteAddress ?? '127.0.0.1' },
+    value: {
+      remoteAddress: options.remoteAddress ?? '127.0.0.1',
+      localPort: options.localPort ?? 3080,
+    },
   })
   const chunks = []
   let statusCode
@@ -24,7 +29,7 @@ async function callRoute(route, method, body, options = {}) {
     writeHead(status) { statusCode = status },
     end(chunk) { if (chunk !== undefined) chunks.push(Buffer.from(chunk)) },
   }
-  await route.handler(req, res)
+  await route.handler(req, res, options.peer)
   return {
     statusCode,
     body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
@@ -228,6 +233,35 @@ test('plugin mounts settings, tools, guidance, and the status route', async () =
     remoteAddress: '::ffff:7f00:1',
   })
   assert.equal(hexadecimalLoopback.statusCode, 200)
+
+  const missingOriginPost = await callRoute(routeRegistrations[0], 'POST', {
+    action: 'configure',
+    field: 'recallBudgetTokens',
+    value: 1536,
+  }, { origin: null })
+  assert.equal(missingOriginPost.statusCode, 403)
+
+  const admittedDesktopPost = await callRoute(routeRegistrations[0], 'POST', {
+    action: 'configure',
+    field: 'recallBudgetTokens',
+    value: 1536,
+  }, { origin: null, peer: { id: 'desktop-peer' } })
+  assert.equal(admittedDesktopPost.statusCode, 200)
+  assert.equal(settingsValue.recallBudgetTokens, 1536)
+
+  const admittedCrossSite = await callRoute(routeRegistrations[0], 'POST', {
+    action: 'configure',
+    field: 'recallBudgetTokens',
+    value: 2048,
+  }, { origin: null, peer: { id: 'desktop-peer' }, secFetchSite: 'cross-site' })
+  assert.equal(admittedCrossSite.statusCode, 403)
+
+  const admittedWrongPort = await callRoute(routeRegistrations[0], 'POST', {
+    action: 'configure',
+    field: 'recallBudgetTokens',
+    value: 2048,
+  }, { origin: null, peer: { id: 'desktop-peer' }, host: '127.0.0.1:3081', localPort: 3080 })
+  assert.equal(admittedWrongPort.statusCode, 403)
 
   await disposePlugin()
   assert.deepEqual(toolDisposers.length, 15, 'all tool disposers must run')

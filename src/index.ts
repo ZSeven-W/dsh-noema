@@ -12,6 +12,7 @@
  * newline-delimited JSON-RPC to it.
  * @module @zseven-w/dsh-noema
  */
+import type { IncomingMessage } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type ToolRegistry from '@deepseek-ai/dsh-tools'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -28,7 +29,7 @@ import { NoemaServerManager } from './server-manager.js'
 import { MemoryImportService } from './import-service.js'
 import { createNoemaTools } from './tools.js'
 import { noemaGuidanceText, NOEMA_GUIDANCE_SECTION } from './guidance.js'
-import { registerNoemaStatusRoute } from './status-route.js'
+import { registerNoemaStatusRoute, type NoemaRequestAuthentication } from './status-route.js'
 
 export { PLUGIN_NAME, NOEMA_TOOL_NAMES, NOEMA_MEMORY_SETTINGS_NAMESPACE, NOEMA_STATUS_ROUTE } from './names.js'
 export { NOEMA_MEMORY_SETTINGS_NS, NOEMA_MEMORY_SETTINGS_SCHEMA, NOEMA_MEMORY_SETTINGS_DEFAULTS, type NoemaMemoryConfig, type NoemaMemorySettings, type VolatileNoemaMemorySettings } from './settings.js'
@@ -59,6 +60,10 @@ interface SystemPromptContext extends Context {
 
 interface WebServerContext extends Context {
   webServer: WebServer
+}
+
+interface ConnectionContext extends Context {
+  connection?: { requestRejection?(req: IncomingMessage): number | undefined }
 }
 
 /**
@@ -109,6 +114,16 @@ export async function apply(ctx: Context, config?: Partial<NoemaMemoryConfig>): 
 
   // Status route: only mounted when a webServer service exists (headless
   // profiles never attach; the settings panel then hides the status card).
+  let requestAuthentication: NoemaRequestAuthentication | undefined
+  ctx.inject(['connection'], (connectionCtx) => {
+    const connection = (connectionCtx as ConnectionContext).connection
+    if (typeof connection?.requestRejection !== 'function') return () => {}
+    const auth: NoemaRequestAuthentication = req => connection.requestRejection!(req) === undefined
+    requestAuthentication = auth
+    return () => {
+      if (requestAuthentication === auth) requestAuthentication = undefined
+    }
+  })
   ctx.inject(['webServer'], (webCtx) => {
     const webServer = (webCtx as WebServerContext).webServer
     return registerNoemaStatusRoute(
@@ -117,6 +132,7 @@ export async function apply(ctx: Context, config?: Partial<NoemaMemoryConfig>): 
       () => settingsSource(),
       () => settingsWriter,
       importService,
+      () => requestAuthentication,
     )
   })
 
