@@ -31,6 +31,7 @@ export const NOEMA_TOOL_NAMES = [
   'noema_policy_set',
   'noema_status',
   'noema_import',
+  'noema_export',
 ] as const
 
 /** Name of the system-prompt guidance section (tool guidance band 100–199). */

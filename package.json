@@ -1,7 +1,8 @@
 {
   "name": "@zseven-w/dsh-noema",
-  "version": "0.1.0-rc.7",
-  "description": "Noema long-term memory plugin for DSH: durable, inspectable agent memory with recall tools and a settings page.",
+  "version": "0.1.0-rc.8",
+  "icon": "./icon.svg",
+  "description": "Noema long-term memory plugin for DSH: durable cross-agent memory with recall/export tools, workspace tagging, /remember /recall /memory slash commands, and a settings page.",
   "license": "MIT",
   "keywords": [
     "dsh",
@@ -32,6 +33,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "icon.svg",
     "lib",
     "src",
     "scripts",
@@ -60,6 +62,14 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
+    "capabilities": [
+      "client-injection",
+      "env-read",
+      "foreign-config",
+      "subprocess",
+      "tool-registration",
+      "web-routes"
+    ],
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-ui-renderer",
@@ -81,7 +91,8 @@
       "optionalServices": [
         "settings",
         "systemPrompt",
-        "webServer"
+        "webServer",
+        "commands"
       ],
       "requiredPackages": {
         "@deepseek-ai/dsh-tools": "0.2.0-rc.2"
@@ -100,12 +111,12 @@
     "note": "Inert documentation only; host packages are intentionally absent from dependencies and peerDependencies."
   },
   "optionalDependencies": {
-    "@zseven-w/dsh-noema-darwin-arm64": "0.1.0-rc.7",
-    "@zseven-w/dsh-noema-darwin-x64": "0.1.0-rc.7",
-    "@zseven-w/dsh-noema-linux-arm64": "0.1.0-rc.7",
-    "@zseven-w/dsh-noema-linux-x64": "0.1.0-rc.7",
-    "@zseven-w/dsh-noema-win32-arm64": "0.1.0-rc.7",
-    "@zseven-w/dsh-noema-win32-x64": "0.1.0-rc.7"
+    "@zseven-w/dsh-noema-darwin-arm64": "0.1.0-rc.8",
+    "@zseven-w/dsh-noema-darwin-x64": "0.1.0-rc.8",
+    "@zseven-w/dsh-noema-linux-arm64": "0.1.0-rc.8",
+    "@zseven-w/dsh-noema-linux-x64": "0.1.0-rc.8",
+    "@zseven-w/dsh-noema-win32-arm64": "0.1.0-rc.8",
+    "@zseven-w/dsh-noema-win32-x64": "0.1.0-rc.8"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.0.4",

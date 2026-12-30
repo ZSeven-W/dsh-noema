@@ -68,7 +68,7 @@ export const NOEMA_MEMORY_SETTINGS_DEFAULTS: NoemaMemorySettings = {
   keepAliveIntervalMs: 5_000,
   callTimeoutMs: 30_000,
   restartDelayMs: 1_000,
-  recallBudgetTokens: 1_200,
+  recallBudgetTokens: 2_400,
   acceptByDefault: true,
   guidance: true,
   importEnabled: true,

@@ -7,12 +7,15 @@
  * schema stays strict while the payload stays free-form.
  * @module @zseven-w/dsh-noema/tools
  */
+import { writeFile } from 'node:fs/promises'
+import { isAbsolute, resolve } from 'node:path'
 import { defineTool, type ParameterSchemaSpec, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { ToolCallView } from '@deepseek-ai/dsh-tools'
 import type { NoemaServerManager } from './server-manager.js'
 import type { MemoryImportService } from './import-service.js'
 import type { NoemaMemorySettings } from './settings.js'
 import { NOEMA_TOOL_NAMES } from './names.js'
+import { formatNoemaExportMarkdown, workspaceTagFromCwd } from './commands.js'
 
 /** Canonical envelope returned by every Noema tool. */
 export interface NoemaToolResult {
@@ -173,6 +176,19 @@ const NOEMA_TOOL_SPECS: readonly NoemaToolSpec[] = [
     },
     title: () => 'Import memories from other tools',
   },
+  {
+    name: 'noema_export',
+    description:
+      'Export durable Noema memories as clean Markdown (full catalog or query-filtered recall) for sharing with other coding agents ' +
+      '(Claude Code, Codex, Antigravity, Cursor, AGENTS.md / MEMORY.md). Optionally writes directly to an output_path.' +
+      MEMORY_USAGE_HINT,
+    parameters: {
+      query: { type: 'string', description: 'Optional recall query to export only matching memories instead of the full catalog.' },
+      budget_tokens: { type: 'integer', description: 'Token budget when query is set (defaults to configured recallBudgetTokens).' },
+      output_path: { type: 'string', description: 'Optional file path (absolute or relative to workspace) to write the exported Markdown.' },
+    },
+    title: args => args.output_path ? 'Export memories to ' + String(args.output_path) : 'Export memories as Markdown',
+  },
 ]
 
 const NOEMA_RESULT_SCHEMA = {
@@ -242,7 +258,47 @@ function createNoemaTool(
         })
         return { ok: true, tool: spec.name, text: JSON.stringify(summary, null, 2) }
       }
+      if (spec.name === 'noema_export') {
+        const query = typeof args.query === 'string' && args.query.trim() !== '' ? args.query.trim() : undefined
+        const workspaceRoot = sessionWorkspace(exec)
+        const raw = query !== undefined
+          ? await manager.call('noema_recall', {
+              query,
+              budget_tokens: typeof args.budget_tokens === 'number' && Number.isFinite(args.budget_tokens)
+                ? Math.trunc(args.budget_tokens)
+                : config.recallBudgetTokens,
+            }, { signal: exec.signal })
+          : await manager.call('noema_catalog', {}, { signal: exec.signal })
+        const markdown = formatNoemaExportMarkdown(raw.text, {
+          ...(query === undefined ? {} : { query }),
+          workspace: workspaceRoot,
+        })
+        const outputPathArg = typeof args.output_path === 'string' && args.output_path.trim() !== ''
+          ? args.output_path.trim()
+          : undefined
+        if (outputPathArg !== undefined) {
+          const target = isAbsolute(outputPathArg) ? outputPathArg : resolve(workspaceRoot, outputPathArg)
+          await writeFile(target, markdown, 'utf8')
+          return {
+            ok: true,
+            tool: spec.name,
+            text: JSON.stringify({ exported: true, path: target, bytes: Buffer.byteLength(markdown), ...(query ? { query } : {}) }, null, 2),
+          }
+        }
+        return { ok: true, tool: spec.name, text: markdown }
+      }
       const built = spec.buildArgs === undefined ? { ...args } : spec.buildArgs(args, config)
+      if (spec.name === 'noema_remember') {
+        const wsTag = workspaceTagFromCwd(exec.agent?.session?.header?.cwd)
+        if (wsTag !== undefined) {
+          const existingTags = Array.isArray(built.tags)
+            ? built.tags.filter((tag): tag is string => typeof tag === 'string' && tag.trim() !== '')
+            : []
+          if (!existingTags.some(tag => tag.startsWith('workspace:'))) {
+            built.tags = [...existingTags, wsTag]
+          }
+        }
+      }
       const result = await manager.call(spec.name, built, { signal: exec.signal })
       return { ok: true, tool: spec.name, text: resultText(spec.name, result.text) }
     },

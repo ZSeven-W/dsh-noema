@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="url(#noemaBg)" />
+  <circle cx="18" cy="11.5" r="2.7" fill="#FFFFFF" />
+  <circle cx="11.5" cy="21.5" r="2.7" fill="#E9D5FF" />
+  <circle cx="24.5" cy="21.5" r="2.7" fill="#E9D5FF" />
+  <circle cx="18" cy="18.2" r="2.3" fill="#FFFFFF" />
+  <path d="M18 14.2V15.9M16 19.3L13.7 20.6M20 19.3L22.3 20.6M13.5 19.5L16.3 13.7M22.5 19.5L19.7 13.7" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="noemaBg" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6" />
+      <stop offset="1" stop-color="#6D28D9" />
+    </linearGradient>
+  </defs>
+</svg>

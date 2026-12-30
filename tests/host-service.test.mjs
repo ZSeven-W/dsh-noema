@@ -121,7 +121,7 @@ test('plugin mounts settings, tools, guidance, and the status route', async () =
   assert.equal(settingsRegistered.ns, 'noema-memory')
   assert.equal(settingsRegistered.options.base, entry)
 
-  assert.equal(registeredTools.length, 15)
+  assert.equal(registeredTools.length, 16)
   assert.deepEqual(registeredTools.map(tool => tool.name), [
     'noema_recall',
     'noema_search',
@@ -138,6 +138,7 @@ test('plugin mounts settings, tools, guidance, and the status route', async () =
     'noema_policy_set',
     'noema_status',
     'noema_import',
+    'noema_export',
   ])
 
   const recall = registeredTools[0]
@@ -264,7 +265,7 @@ test('plugin mounts settings, tools, guidance, and the status route', async () =
   assert.equal(admittedWrongPort.statusCode, 403)
 
   await disposePlugin()
-  assert.deepEqual(toolDisposers.length, 15, 'all tool disposers must run')
+  assert.deepEqual(toolDisposers.length, 16, 'all tool disposers must run')
 })
 
 test('tools fail fast with a clear message when memory is disabled', async () => {

@@ -30,8 +30,10 @@ import { MemoryImportService } from './import-service.js'
 import { createNoemaTools } from './tools.js'
 import { noemaGuidanceText, NOEMA_GUIDANCE_SECTION } from './guidance.js'
 import { registerNoemaStatusRoute, type NoemaRequestAuthentication } from './status-route.js'
+import { registerNoemaCommands } from './commands.js'
 
 export { PLUGIN_NAME, NOEMA_TOOL_NAMES, NOEMA_MEMORY_SETTINGS_NAMESPACE, NOEMA_STATUS_ROUTE } from './names.js'
+export { formatNoemaExportMarkdown, registerNoemaCommands, workspaceTagFromCwd } from './commands.js'
 export { NOEMA_MEMORY_SETTINGS_NS, NOEMA_MEMORY_SETTINGS_SCHEMA, NOEMA_MEMORY_SETTINGS_DEFAULTS, type NoemaMemoryConfig, type NoemaMemorySettings, type VolatileNoemaMemorySettings } from './settings.js'
 export { McpStdioClient, McpStdioError, MCP_PROTOCOL_VERSION } from './mcp-stdio.js'
 export { DSH_NOEMA_VERSION } from './version.js'
@@ -101,6 +103,9 @@ export async function apply(ctx: Context, config?: Partial<NoemaMemoryConfig>): 
       'dsh-noema: ' + tool.name + ' tool',
     ))
   }
+
+  // DSH 0.4 slash commands (`/remember`, `/recall`, `/memory`) when `ctx.commands` exists.
+  disposers.push(registerNoemaCommands(ctx, manager, () => settingsSource()))
 
   // Guidance section: only mounted when a systemPrompt service exists.
   ctx.inject(['systemPrompt'], (promptCtx) => {
