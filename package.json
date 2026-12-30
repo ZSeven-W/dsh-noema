@@ -57,6 +57,30 @@
     "test": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && tsdown src/client/index.tsx --format cjs --platform browser --target es2022 --tsconfig tsconfig.client.json --deps.never-bundle react --deps.never-bundle react/jsx-runtime --deps.never-bundle react-dom --deps.never-bundle react-dom/client --out-dir .client-build --clean --sourcemap --logLevel warn && node scripts/build-client.mjs && node scripts/verify-platform-packages.mjs && node --test \"tests/*.test.mjs\""
   },
   "dsh": {
+    "dataDirsVersion": 3,
+    "dataDirs": [
+      {
+        "id": "noema-root",
+        "root": "osHome",
+        "path": ".agent-memory",
+        "env": [
+          "NOEMA_ROOT"
+        ],
+        "resolve": {
+          "fromSetting": "noemaRoot"
+        },
+        "allowOutsideHome": true,
+        "role": "config",
+        "label": {
+          "zh": "Noema 长期记忆",
+          "en": "Noema memory root"
+        },
+        "exclude": [
+          "*.lock",
+          "*.tmp"
+        ]
+      }
+    ],
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
